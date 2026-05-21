@@ -1,0 +1,10 @@
+# Logs
+logs
+*.log
+
+# Environment files
+.env
+.env.local
+
+# System files
+.DS_Store

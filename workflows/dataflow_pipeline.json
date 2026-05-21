@@ -1,0 +1,541 @@
+{
+  "name": "Ingestão de Dados - DataFlow Logistics",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "2785de8d-b5b7-4dc7-b6e3-e7b3d4531328",
+      "name": "Preencher Histórico de Cotações"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.frankfurter.dev/v1/{{ $now.minus(30, 'days').format('yyyy-MM-dd') }}..{{ $now.format('yyyy-MM-dd') }}?base=USD&symbols=BRL,EUR",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "3451460b-2c73-4fa8-bb64-b7df9d3fd2bb",
+      "name": "GET Histórico de Cotação"
+    },
+    {
+      "parameters": {
+        "jsCode": "const { base, rates } = $input.first().json;\nconst linhas = [];\n\nfor (const [data, moedas] of\nObject.entries(rates)) {\n  for (const [moeda, taxa] of\nObject.entries(moedas)) {\n  linhas.push({ json: { moeda_base: base, moeda_destino: moeda, taxa, data_cotacao: data } });\n  }\n}\n\nreturn linhas;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "66a2a8d9-8261-462e-91d0-52c5cc9b5166",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO cotacoes (moeda_base, moeda_destino, taxa, data_cotacao)\nVALUES (\n  '{{ $json.moeda_base }}'\n  ,'{{ $json.moeda_destino }}'\n  ,'{{ $json.taxa }}'\n  ,'{{ $json.data_cotacao }}'\n)\nON CONFLICT (moeda_base, moeda_destino, data_cotacao) DO NOTHING",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        624,
+        0
+      ],
+      "id": "24276760-b9c8-4667-9ec0-99d56a6efa10",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Sua_Credencial_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Preencher histórico de câmbio",
+        "height": 304,
+        "width": 992,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        -96
+      ],
+      "typeVersion": 1,
+      "id": "ee024425-568e-4599-8c2f-66d1750fca43",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 6
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        400
+      ],
+      "id": "ff01932a-10ee-4f5a-a788-ea02980e7050",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "url": "=https://api.frankfurter.dev/v1/latest?base=USD&symbols=BRL,EUR",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        208,
+        400
+      ],
+      "id": "a4ac9690-95dc-44a2-a4a5-501a87b34edd",
+      "name": "Get cotação diária"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dcf78418-5772-49e2-ba19-18032aa5e64b",
+              "name": "moeda_base",
+              "value": "={{ $json.base }}",
+              "type": "string"
+            },
+            {
+              "id": "06bb99eb-0fa8-4d60-9bb7-30cb7374c7a3",
+              "name": "moeda_destino",
+              "value": "BRL",
+              "type": "string"
+            },
+            {
+              "id": "81b2d8da-b44f-486e-913e-0845bde2d0ea",
+              "name": "taxa",
+              "value": "={{ $json.rates.BRL }}",
+              "type": "number"
+            },
+            {
+              "id": "1169adc9-8b08-4dee-9b40-ba3796c27217",
+              "name": "data_cotacao",
+              "value": "={{ $json.date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        336
+      ],
+      "id": "b2b53e56-a577-4d79-850d-28bf4769472a",
+      "name": "Preparar BRL"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "dcf78418-5772-49e2-ba19-18032aa5e64b",
+              "name": "moeda_base",
+              "value": "={{ $json.base }}",
+              "type": "string"
+            },
+            {
+              "id": "06bb99eb-0fa8-4d60-9bb7-30cb7374c7a3",
+              "name": "moeda_destino",
+              "value": "EUR",
+              "type": "string"
+            },
+            {
+              "id": "81b2d8da-b44f-486e-913e-0845bde2d0ea",
+              "name": "taxa",
+              "value": "={{ $json.rates.EUR }}",
+              "type": "number"
+            },
+            {
+              "id": "1169adc9-8b08-4dee-9b40-ba3796c27217",
+              "name": "data_cotacao",
+              "value": "={{ $json.date }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        416,
+        480
+      ],
+      "id": "c9bd066f-d360-4d41-960e-652e8600f680",
+      "name": "Preparar EUR"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        848,
+        400
+      ],
+      "id": "8414f1e4-8984-4028-b037-fb1eb0a058a0",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO cotacoes (moeda_base, moeda_destino, taxa, data_cotacao)\nVALUES (\n  '{{ $json.moeda_base }}'\n  ,'{{ $json.moeda_destino }}'\n  ,{{ $json.taxa }}\n  ,'{{ $json.data_cotacao }}'\n)\nON CONFLICT (moeda_base, moeda_destino, data_cotacao)\nDO UPDATE SET\n  taxa = EXCLUDED.taxa,\n  capturado_em = NOW();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        624,
+        480
+      ],
+      "id": "59b84f5c-0963-43a5-8fde-ddab3a38b7aa",
+      "name": "Salvar BD taxa EUR",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Sua_Credencial_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO cotacoes (moeda_base, moeda_destino, taxa, data_cotacao)\nVALUES (\n  '{{ $json.moeda_base }}'\n  ,'{{ $json.moeda_destino }}'\n  ,{{ $json.taxa }}\n  ,'{{ $json.data_cotacao }}'\n)\nON CONFLICT (moeda_base, moeda_destino, data_cotacao)\nDO UPDATE SET\n  taxa = EXCLUDED.taxa,\n  capturado_em = NOW();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        624,
+        336
+      ],
+      "id": "108a233c-0573-40fd-8193-70d330748a60",
+      "name": "Salvar BD taxa BRL",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Sua_Credencial_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Pegar câmbio diário",
+        "height": 416,
+        "width": 2016,
+        "color": 5
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -96,
+        256
+      ],
+      "typeVersion": 1,
+      "id": "bf3af8d7-9497-4156-93f9-470e43508f43",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO fretes_convertidos (\n    rota_codigo, cliente_nome, moeda_cliente,\n    valor_frete_usd, taxa_aplicada, valor_frete_local,\n    data_cotacao, calculado_em\n)\nSELECT\n    r.codigo,\n    c.nome,\n    c.moeda_principal,\n    r.valor_frete_usd,\n    (SELECT taxa FROM cotacoes\n     WHERE moeda_base = 'USD'\n       AND moeda_destino = c.moeda_principal\n     ORDER BY data_cotacao DESC\n     LIMIT 1),\n    ROUND(\n        r.valor_frete_usd * (\n            SELECT taxa FROM cotacoes\n            WHERE moeda_base = 'USD'\n              AND moeda_destino = c.moeda_principal\n            ORDER BY data_cotacao DESC\n            LIMIT 1\n        ), 2\n    ),\n    (\n        SELECT data_cotacao FROM cotacoes\n        WHERE moeda_base = 'USD'\n          AND moeda_destino = c.moeda_principal\n        ORDER BY data_cotacao DESC\n        LIMIT 1\n    ),\n    NOW()\nFROM rotas r\nINNER JOIN clientes c on c.id = r.cliente_id\nON CONFLICT (rota_codigo, data_cotacao)\nDO UPDATE SET\n  taxa_aplicada = EXCLUDED.taxa_aplicada,\n  valor_frete_local = EXCLUDED.valor_frete_local,\n  calculado_em = NOW();",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1056,
+        400
+      ],
+      "id": "f7b3fd15-e0d9-46ec-ac66-037fe7a93be5",
+      "name": "Consolidar Fretes (Gold)",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Sua_Credencial_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n  fc.rota_codigo,\n  fc.cliente_nome,\n  fc.moeda_cliente,\n  fc.valor_frete_local,\n  fc.taxa_aplicada AS taxa_hoje,\n  (SELECT taxa FROM cotacoes WHERE moeda_base = 'USD' AND moeda_destino = fc.moeda_cliente AND data_cotacao <= CURRENT_DATE - INTERVAL '6 days' ORDER BY data_cotacao DESC LIMIT 1) AS taxa_7d,\n  ROUND(\n    ((fc.taxa_aplicada - (SELECT taxa FROM cotacoes WHERE moeda_base = 'USD' AND moeda_destino = fc.moeda_cliente AND data_cotacao <= CURRENT_DATE - INTERVAL '6 days' ORDER BY data_cotacao DESC LIMIT 1))\n  / (SELECT taxa FROM cotacoes WHERE moeda_base = 'USD' AND moeda_destino = fc.moeda_cliente AND data_cotacao <= CURRENT_DATE - INTERVAL '6 days' ORDER BY data_cotacao DESC LIMIT 1))\n  * 100, 2\n  ) AS variacao_pct\nFROM fretes_convertidos fc\nWHERE fc.calculado_em = (SELECT MAX(calculado_em) FROM fretes_convertidos);",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.6,
+      "position": [
+        1264,
+        400
+      ],
+      "id": "18b6f1c9-5f60-466e-a98a-573256feb7c3",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "postgres": {
+          "id": "",
+          "name": "Sua_Credencial_Postgres"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "02c240ad-c213-4a7b-80c8-626b59f69d97",
+              "leftValue": "={{ Math.abs($json.variacao_pct) }}",
+              "rightValue": 2,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1456,
+        400
+      ],
+      "id": "6e1226d1-caec-4d1d-96d9-72aaace77b42",
+      "name": "If"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        1664,
+        496
+      ],
+      "id": "41a6fcb0-1e5d-438b-9995-e70d064fb7a0",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "mode": "list",
+          "value": ""
+        },
+        "text": "=⚠️ ALERTA ⚠️\nO cliente {{ $json.cliente_nome }}, com rota {{ $json.rota_codigo }}, teve variação de {{ $json.variacao_pct }}% nos últimos 7 dias.",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.4,
+      "position": [
+        1664,
+        304
+      ],
+      "id": "e35fe06d-29cf-471a-9a64-75fb8c09d636",
+      "name": "Send a message",
+      "webhookId": ""
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Preencher Histórico de Cotações": {
+      "main": [
+        [
+          {
+            "node": "GET Histórico de Cotação",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET Histórico de Cotação": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get cotação diária",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get cotação diária": {
+      "main": [
+        [
+          {
+            "node": "Preparar BRL",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Preparar EUR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar BRL": {
+      "main": [
+        [
+          {
+            "node": "Salvar BD taxa BRL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar EUR": {
+      "main": [
+        [
+          {
+            "node": "Salvar BD taxa EUR",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Salvar BD taxa EUR": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Salvar BD taxa BRL": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Consolidar Fretes (Gold)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consolidar Fretes (Gold)": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "79c00b91-6fa6-4414-b837-5ebebd70a098",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": ""
+  },
+  "id": "0c6xBnREAjDVt9pO",
+  "tags": []
+}
